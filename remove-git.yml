@@ -1,0 +1,9 @@
+---
+- name: Удалить Git на учебном сервере
+  hosts: staging
+  become: true
+  tasks:
+    - name: Удалить пакет git
+      ansible.builtin.apt:
+        name: git
+        state: absent

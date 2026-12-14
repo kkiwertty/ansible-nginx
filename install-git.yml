@@ -1,0 +1,11 @@
+---
+- name: Установить Git на учебном сервере
+  hosts: staging
+  become: true
+  tasks:
+    - name: Установить пакет git
+      ansible.builtin.apt:
+        name: git
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
