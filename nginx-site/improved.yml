@@ -1,0 +1,58 @@
+---
+# Запуск из nginx-site: ansible-playbook -i inventory.ini improved.yml
+# Для проверки обработчиков добавьте -e nginx_port=8081 и повторите запуск.
+- name: Настроить учебный сайт
+  hosts: staging
+  become: true
+  vars:
+    site_enabled: true
+    app_name: Хекслет
+    nginx_port: 8080
+    root_dir: /var/www/study
+    directories:
+      - path: "{{ root_dir }}"
+        mode: "0755"
+      - path: "{{ root_dir }}/css"
+        mode: "0755"
+      - path: "{{ root_dir }}/images"
+        mode: "0755"
+
+  tasks:
+    - name: Развернуть сайт на веб-сервере
+      when: site_enabled | bool and ansible_facts['os_family'] == 'Debian'
+      block:
+        - name: Создать каталоги сайта
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: directory
+            mode: "{{ item.mode }}"
+          loop: "{{ directories }}"
+          loop_control:
+            label: "{{ item.path }}"
+
+        - name: Обновить главную страницу
+          ansible.builtin.template:
+            src: templates/index.html.j2
+            dest: "{{ root_dir }}/index.html"
+            mode: "0644"
+
+        - name: Обновить конфигурацию Nginx
+          ansible.builtin.template:
+            src: templates/nginx.conf.j2
+            dest: /etc/nginx/nginx.conf
+            mode: "0644"
+            backup: true
+            validate: /usr/sbin/nginx -t -c %s
+          notify: Конфигурация Nginx изменилась
+
+  handlers:
+    - name: Проверить конфигурацию перед применением
+      ansible.builtin.command: /usr/sbin/nginx -t
+      changed_when: false
+      listen: Конфигурация Nginx изменилась
+
+    - name: Перечитать конфигурацию
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      listen: Конфигурация Nginx изменилась
